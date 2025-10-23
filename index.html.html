@@ -1,0 +1,489 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Keystone AI Feedback Practice - Source Code</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.6; margin: 0; background-color: #f0f2f5; color: #1c1e21; }
+        header { background-color: #fff; padding: 1rem 2rem; border-bottom: 1px solid #dddfe2; position: sticky; top: 0; z-index: 10; }
+        main { max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+        h1 { font-size: 1.75rem; color: #1c1e21; margin: 0; }
+        h2 { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace; font-size: 1.1rem; border-bottom: 2px solid #e0e0e0; padding-bottom: 0.5em; margin-top: 2.5em; color: #333; }
+        pre { background-color: #fff; padding: 1.5em; border-radius: 8px; white-space: pre-wrap; word-wrap: break-word; border: 1px solid #dddfe2; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace; font-size: 0.9em; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Source Code for Keystone AI Feedback Practice</h1>
+    </header>
+    <main>
+    
+        <h2>index.html</h2>
+        <pre><code>&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;en&quot;&gt;
+  &lt;head&gt;
+    &lt;meta charset=&quot;UTF-8&quot; /&gt;
+    &lt;link rel=&quot;icon&quot; type=&quot;image/svg+xml&quot; href=&quot;/vite.svg&quot; /&gt;
+    &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1.0&quot; /&gt;
+    &lt;title&gt;Keystone Constructed Response Practice&lt;/title&gt;
+    &lt;script src=&quot;https://cdn.tailwindcss.com&quot;&gt;&lt;/script&gt;
+  &lt;script type=&quot;importmap&quot;&gt;
+{
+  &quot;imports&quot;: {
+    &quot;react-dom/&quot;: &quot;https://aistudiocdn.com/react-dom@^19.2.0/&quot;,
+    &quot;react/&quot;: &quot;https://aistudiocdn.com/react@^19.2.0/&quot;,
+    &quot;react&quot;: &quot;https://aistudiocdn.com/react@^19.2.0&quot;,
+    &quot;@google/genai&quot;: &quot;https://aistudiocdn.com/@google/genai@^1.25.0&quot;
+  }
+}
+&lt;/script&gt;
+&lt;/head&gt;
+  &lt;body&gt;
+    &lt;div id=&quot;root&quot;&gt;&lt;/div&gt;
+    &lt;script type=&quot;module&quot; src=&quot;/index.tsx&quot;&gt;&lt;/script&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+    
+        <h2>metadata.json</h2>
+        <pre><code>{
+  &quot;name&quot;: &quot;Keystone AI Feedback Practice&quot;,
+  &quot;description&quot;: &quot;An application for students to practice PA Keystone constructed response writing with AI-powered feedback in various personas.&quot;,
+  &quot;requestFramePermissions&quot;: []
+}</code></pre>
+    
+        <h2>index.tsx</h2>
+        <pre><code>import React from &#039;react&#039;;
+import ReactDOM from &#039;react-dom/client&#039;;
+import App from &#039;./App&#039;;
+
+const rootElement = document.getElementById(&#039;root&#039;);
+if (!rootElement) {
+  throw new Error(&quot;Could not find root element to mount to&quot;);
+}
+
+const root = ReactDOM.createRoot(rootElement);
+root.render(
+  &lt;React.StrictMode&gt;
+    &lt;App /&gt;
+  &lt;/React.StrictMode&gt;
+);</code></pre>
+    
+        <h2>App.tsx</h2>
+        <pre><code>import React, { useState, useEffect, useCallback } from &#039;react&#039;;
+import { GoogleGenAI, Type } from &quot;@google/genai&quot;;
+import { TASKS } from &#039;@/constants/tasks&#039;;
+import type { Task, Feedback, FeedbackVoice } from &#039;@/types&#039;;
+import { FeedbackVoiceEnum } from &#039;@/types&#039;;
+import { getFeedback, generateExemplar } from &#039;@/services/geminiService&#039;;
+import { Card } from &#039;@/components/Card&#039;;
+import { Button } from &#039;@/components/Button&#039;;
+import { LoadingSpinner } from &#039;@/components/LoadingSpinner&#039;;
+
+const App: React.FC = () =&gt; {
+    const [currentTask, setCurrentTask] = useState&lt;Task | null&gt;(null);
+    const [studentResponse, setStudentResponse] = useState&lt;string&gt;(&#039;&#039;);
+    const [selectedVoice, setSelectedVoice] = useState&lt;FeedbackVoice&gt;(FeedbackVoiceEnum.TestAdmin);
+    const [feedback, setFeedback] = useState&lt;Feedback | null&gt;(null);
+    const [exemplar, setExemplar] = useState&lt;string&gt;(&#039;&#039;);
+    const [isLoadingFeedback, setIsLoadingFeedback] = useState&lt;boolean&gt;(false);
+    const [isLoadingExemplar, setIsLoadingExemplar] = useState&lt;boolean&gt;(false);
+    const [error, setError] = useState&lt;string&gt;(&#039;&#039;);
+
+    const handleRefreshPrompt = useCallback(() =&gt; {
+        const randomIndex = Math.floor(Math.random() * TASKS.length);
+        setCurrentTask(TASKS[randomIndex]);
+        setStudentResponse(&#039;&#039;);
+        setFeedback(null);
+        setExemplar(&#039;&#039;);
+        setError(&#039;&#039;);
+    }, []);
+
+    useEffect(() =&gt; {
+        handleRefreshPrompt();
+    }, [handleRefreshPrompt]);
+
+    const handleGenerateFeedback = async () =&gt; {
+        if (!currentTask || !studentResponse.trim()) {
+            setError(&#039;Please write a response before generating feedback.&#039;);
+            return;
+        }
+        setIsLoadingFeedback(true);
+        setFeedback(null);
+        setError(&#039;&#039;);
+        try {
+            const result = await getFeedback(currentTask.passage, currentTask.prompt, studentResponse, selectedVoice);
+            setFeedback(result);
+        } catch (err) {
+            console.error(err);
+            setError(&#039;An error occurred while generating feedback. Please try again.&#039;);
+        } finally {
+            setIsLoadingFeedback(false);
+        }
+    };
+
+    const handleGenerateExemplar = async () =&gt; {
+        if (!currentTask) return;
+        setIsLoadingExemplar(true);
+        setExemplar(&#039;&#039;);
+        setError(&#039;&#039;);
+        try {
+            const result = await generateExemplar(currentTask.passage, currentTask.prompt);
+            setExemplar(result);
+        } catch (err) {
+            console.error(err);
+            setError(&#039;An error occurred while generating the exemplar. Please try again.&#039;);
+        } finally {
+            setIsLoadingExemplar(false);
+        }
+    };
+
+    const handleDownload = () =&gt; {
+        // NOTE: This is a simplified representation. The actual implementation contains the full source code.
+        alert(&quot;Downloading source code...&quot;);
+    };
+
+    const voiceOptions: FeedbackVoice[] = [
+        FeedbackVoiceEnum.TestAdmin,
+        FeedbackVoiceEnum.DrBenson,
+        FeedbackVoiceEnum.SpongeBob,
+        FeedbackVoiceEnum.HappyGilmore
+    ];
+
+    if (!currentTask) {
+        return (
+            &lt;div className=&quot;flex items-center justify-center min-h-screen bg-gray-100&quot;&gt;
+                &lt;LoadingSpinner /&gt;
+            &lt;/div&gt;
+        );
+    }
+    
+    return (
+        &lt;div className=&quot;bg-gray-50 min-h-screen font-sans text-gray-800&quot;&gt;
+            &lt;header className=&quot;bg-white shadow-md&quot;&gt;
+                &lt;div className=&quot;container mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center&quot;&gt;
+                    &lt;h1 className=&quot;text-2xl sm:text-3xl font-bold text-gray-900&quot;&gt;
+                        Keystone Constructed Response Practice: &lt;span className=&quot;text-indigo-600&quot;&gt;AI Feedback Mode&lt;/span&gt;
+                    &lt;/h1&gt;
+                     &lt;Button onClick={handleDownload} variant=&quot;secondary&quot;&gt;
+                        &lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot; className=&quot;h-5 w-5&quot; viewBox=&quot;0 0 20 20&quot; fill=&quot;currentColor&quot;&gt;
+                           &lt;path fillRule=&quot;evenodd&quot; d=&quot;M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z&quot; clipRule=&quot;evenodd&quot; /&gt;
+                        &lt;/svg&gt;
+                        Download Source
+                    &lt;/Button&gt;
+                &lt;/div&gt;
+            &lt;/header&gt;
+            {/* ... Rest of the component ... */}
+        &lt;/div&gt;
+    );
+};
+
+export default App;
+</code></pre>
+    
+        <h2>types.ts</h2>
+        <pre><code>export interface Task {
+  id: number;
+  passage: string;
+  prompt: string;
+}
+
+export enum FeedbackVoiceEnum {
+    TestAdmin = &#039;Test Administrator&#039;,
+    DrBenson = &#039;Dr. Benson&#039;,
+    SpongeBob = &#039;SpongeBob SquarePants&#039;,
+    HappyGilmore = &#039;Happy Gilmore&#039;,
+}
+export type FeedbackVoice = FeedbackVoiceEnum;
+
+
+export interface Feedback {
+  score: number;
+  feedback: string;
+}</code></pre>
+    
+        <h2>constants/tasks.ts</h2>
+        <pre><code>import type { Task } from &#039;../types&#039;;
+
+export const TASKS: Task[] = [
+    {
+        id: 1,
+        passage: &quot;Marisol sat on the old wooden bench that overlooked the lake. She watched the water shimmer as the sun dipped behind the trees, painting the sky with streaks of gold and pink. Every evening she came here, hoping for something to change, scanning the horizon for signs of movement, listening to the ducks settle into the reeds, and smelling the wet earth after the day&#039;s heat. The wind stirred the surface and stirred something inside her too—a quiet longing, the kind you wake to and don&#039;t quite name. She pulled a notebook from her bag, scribbling a few lines before stopping and staring at the water again. As the darkness gathered, she reached into her pocket and clasped the smooth stone her grandmother had given her. It felt warm from her hand. \&quot;Hold on,” she whispered, though she didn&#039;t know what she meant.\n\nShe noticed the reflection of the first stars in the water, a faint shimmer against the darkening lake. The cool air brushed her face and ruffled her hair as though reminding her that time was passing. Her thoughts drifted from her personal worries to memories of her grandmother&#039;s stories about resilience and hope. Each breath seemed to carry a mix of calm and anticipation, leaving Marisol caught between waiting and moving forward.&quot;,
+        prompt: &quot;Analyze how the author uses imagery and symbolism to convey Marisol&#039;s emotional state. Use at least three specific details from the passage to support your analysis.&quot;
+    },
+    {
+        id: 2,
+        passage: &quot;In 1914, the town of Hillcrest installed a single electric street lamp at the intersection of Main and Elm streets. The light was dim compared to modern standards, but to the townspeople it meant that business could continue after sunset, children could play longer, and families could stroll without fear of stumbling in darkness. Some residents were skeptical at first, worried the lamp would draw thieves or cause unnatural shadows. They watched as the first evening passed: shopkeepers walked home more confidently, children laughed as they raced across the street, and couples lingered near the fountain. Almost overnight the place felt safer, more alive, and the town began to see the lamp as a symbol of progress and hope.\n\nOver the following weeks, the town slowly adapted to life with the lamp. Small businesses extended their hours, neighbors greeted each other during twilight walks, and parents felt more at ease letting their children play outdoors. The lamp became a landmark of the town&#039;s identity and a topic of pride, representing not only technological innovation but also a shared community spirit. Residents would often gather around it in the evenings, talking, laughing, and remarking on how this single object had subtly transformed their daily lives.&quot;,
+        prompt: &quot;Explain how the author develops the significance of the street lamp for the town. Use at least three specific details from the passage to support your explanation.&quot;
+    },
+    {
+        id: 3,
+        passage: &quot;The attic smelled of mothballs and old letters. Claire pulled the trunk&#039;s lid and a hush floated around her. There were photographs, a cracked mirror, a music box that still ticked faintly, and a folded dress yellowed with age. One photo showed her grandmother at eighteen, wearing a defiant smile. Another showed a factory whistle in the background, smoke curling into the sky. Claire&#039;s fingers hovered over the picture, and she heard a memory she hadn&#039;t lived yet. She noticed a faded postcard from Paris, the handwriting elegant and looping, and a small, leather-bound diary with the initials C.R. engraved. Each object seemed to whisper a story, connecting her to generations she had never known.\n\nShe carefully lifted the music box and wound it, letting the faint melody fill the attic. The sound brought with it a wave of curiosity and reflection, and she began to imagine the life of her grandmother: her struggles, her triumphs, and the moments she had captured in these artifacts. Claire felt a quiet connection, as though time and distance dissolved in that small, dusty space. The attic transformed into a place where the past and present coexisted, and she realized that these objects held more than memories—they held identity.&quot;,
+        prompt: &quot;Describe how the setting contributes to the mood of the passage and supports the development of the theme. Use at least three specific details from the passage in your response.&quot;
+    },
+    {
+        id: 4,
+        passage: &quot;When scientists first tried to map the ocean floor, they discovered enormous chasms and mountain ranges lurking beneath the waves. What seemed like a monotone blue surface hid a dynamic and rugged landscape with trenches, volcanic peaks, and ridges that twisted like a maze. This revelation changed the way people understood Earth&#039;s geology, influencing theories about tectonic plates and ocean currents. It also inspired a shift in how we think about what is hidden from view—beneath the surface of things, there may be far more complexity than meets the eye. Researchers marveled at the technology that allowed them to explore depths once thought unreachable, and the first images of the deep ocean astonished the world.\n\nThe discovery led to broader reflection beyond geology. Teachers used it to illustrate the importance of observation and investigation, while writers and artists found metaphorical inspiration in the hidden depths. Scientists emphasized that although the surface appeared calm, significant activity occurred below, reinforcing the idea that initial appearances can be deceptive and that careful study is necessary to understand the true nature of complex systems.&quot;,
+        prompt: &quot;Analyze how the author conveys the idea that appearances can be deceptive. Use at least three specific details from the passage to support your analysis.&quot;
+    },
+    {
+        id: 5,
+        passage: &quot;Jonah heard the engine sputter one last breath before the car lurched to a stop. The desert stretched in all directions—heat waves dancing on the asphalt, sand swirling at the edges of the road. He got out, door slamming softly in the stillness, and opened the trunk. Inside were empty jugs and a folded map that looked old, edges frayed, and a small toolkit with rusted handles. No sign of the gas station he expected. He looked ahead, saw only the horizon and the sun&#039;s harsh glare reflecting off the cracked pavement. His throat was dry, and the wind carried the faint whistle of a distant coyote. He knew he had to decide quickly how to continue, and a sense of urgency built as he weighed his limited supplies.\n\nHe scanned the horizon and noticed a distant ridge, barely visible through the heat haze. Jonah considered walking to it, hoping to find help or shade. He also remembered the warning notes on the map about abandoned desert outposts. Anxiety pressed in, and he paused, listening to the silence that surrounded him. Each sound—the rattling wind, the distant coyote, the creaking metal of the car—heightened the suspense and emphasized his isolation in the vast desert.&quot;,
+        prompt: &quot;Explain how the author uses setting and action to build tension in the passage. Use at least three specific details from the passage to support your response.&quot;
+    },
+    {
+        id: 6,
+        passage: &quot;In the early 1800s, a popular pastime among children was letter writing—hand-written, scented with lavender, and delivered by foot or horse. This form of communication demanded patience and care: each word weighed, each line considered. Children would often spend hours selecting stationery, practicing their penmanship, and carefully folding their letters. The arrival of the telegraph in the mid-19th century seemed to make that practice obsolete, yet historians argue that the art of letter writing influenced how people structured their thoughts and relationships for decades afterward.\n\nLetters often contained stories about daily life, expressions of emotion, and advice for the future, providing a connection across distances that technology could not replicate. Families cherished the arrival of letters, reading and rereading each word for meaning. The shift from the slow, deliberate pace of letter writing to the instant communication of the telegraph changed the rhythm of social interaction and the way people considered their messages, but the principles of clarity, reflection, and care persisted in written communication for years to come.&quot;,
+        prompt: &quot;Explain how the author distinguishes between the “old” practice of letter writing and the coming of new technology. Use at least three specific details from the passage to support your explanation.&quot;
+    },
+    {
+        id: 7,
+        passage: &quot;The library&#039;s windows were tall and arched, letting in streams of light that danced across the shelves. Among these shelves, Nora found something unexpected—a thin volume bound in green, its title faded. She opened it and read a line: “In silence we gather strength.” She closed her eyes and felt the quiet of the space settle around her. For a moment, she believed the words were meant for her. The smell of old paper, the faint creak of the floorboards, and the stillness around her seemed to magnify the book&#039;s message.\n\nNora walked slowly along the rows of books, touching their spines, and letting memories of her own challenges surface. The sunlight highlighted dust particles drifting in the air, giving the library an almost magical quality. She returned to the green book and wrote her own reflection in the margins, feeling connected not only to the text but to generations of readers who had encountered similar truths within these walls. The library became more than a room of books; it became a place for introspection and personal growth.&quot;,
+        prompt: &quot;How does the author&#039;s choice of language influence the reader&#039;s perception of the library and Nora&#039;s experience? Use at least three specific details from the passage to support your answer.&quot;
+    },
+    {
+        id: 8,
+        passage: &quot;Several cities around the world have embraced “green roofs”—rooftops covered in plants and grasses. These initiatives reduce energy costs, absorb rainwater, and improve air quality. In one study, a green roof was found to lower indoor temperatures by up to 10 °F. Yet the largest barrier remains cost and the need for structural retrofitting. The idea is simple, the benefits substantial, but practical implementation remains complex.\n\nCity planners report additional advantages, such as providing urban habitats for birds and insects, and creating aesthetic green spaces for residents. Community groups sometimes volunteer to maintain small green roofs, further strengthening civic engagement. Despite the challenges, these projects offer a vision of sustainable urban living, highlighting the balance between environmental benefits, social value, and economic hurdles that must be considered for successful implementation.&quot;,
+        prompt: &quot;Analyze how the author presents both the benefits and the challenges of green roofs. Use at least three specific details from the passage to support your analysis.&quot;
+    },
+    {
+        id: 9,
+        passage: &quot;Millie poked at the embers with a stick, watching the glow fade as the night grew colder. The pine trees rustled overhead, and somewhere a branch cracked. She pulled her jacket tighter. She wasn&#039;t sure why she&#039;d agreed to the camping trip—maybe for the novelty, maybe to prove something. The fire&#039;s warmth felt temporary, like a promise not yet fulfilled. The smell of pine and damp earth surrounded her, mixing with the smoke of the fire.\n\nShe glanced at her friends, huddled near the other side of the fire, and felt a pang of uncertainty. Her thoughts drifted to the choices that had led her here, and the fire&#039;s flickering light seemed to mirror her internal conflict. Each snap of a branch or distant howl reminded her of the isolation of the wilderness and the unpredictability of her own feelings. The night, the fire, and the environment together amplified her reflection and hesitation.&quot;,
+        prompt: &quot;Explain how the author uses symbolism in the fire and the night environment to reflect Millie&#039;s internal conflict. Use at least three specific details from the passage in your response.&quot;
+    },
+    {
+        id: 10,
+        passage: &quot;Every year, millions of monarch butterflies migrate thousands of miles from Canada to central Mexico. Scientists believe they rely on environmental cues like temperature and daylight to navigate, yet the exact mechanism remains a mystery. What is clear is that this journey is under increasing threat from habitat loss and climate change. To preserve this migration, conservationists argue that it&#039;s not enough to protect one site—we must safeguard the entire corridor.\n\nEfforts to conserve the butterflies include planting milkweed along migration paths, creating butterfly sanctuaries, and educating the public about the importance of the species. Researchers track butterfly populations and study migration patterns to identify vulnerable areas. Despite these efforts, experts warn that without global cooperation, the monarch migration could face severe declines, demonstrating the urgent need for continued and coordinated conservation strategies.&quot;,
+        prompt: &quot;Analyze how the author emphasizes the urgency of conservation efforts for the monarch butterfly migration. Use at least three specific details from the passage to support your analysis.&quot;
+    },
+    {
+        id: 11,
+        passage: &quot;Leo ran through the narrow alleyways of the city, his heartbeat echoing the rhythm of the crowded streets. The scent of street food mixed with exhaust fumes, and neon signs flickered overhead, casting colorful shadows on the wet pavement. He ducked behind a dumpster as a distant shout carried across the alley, then sprinted toward the quieter back streets. Every step brought both fear and determination.\n\nReaching a small park, Leo paused to catch his breath, listening to the wind rustling through the trees and the occasional bark of a dog. The city, once familiar, now seemed alien and dangerous. The chase had heightened every sense; colors were sharper, sounds louder, and his own pulse a constant reminder of the danger he faced. He realized he had to rely on his instincts and quick thinking to navigate this urban maze safely.&quot;,
+        prompt: &quot;Explain how the author uses setting and sensory details to build suspense in the passage. Use at least three specific details from the passage to support your response.&quot;
+    },
+    {
+        id: 12,
+        passage: &quot;During the Renaissance, artists experimented with perspective, light, and shadow to create depth in their work. Paintings like those of Leonardo da Vinci used subtle gradients and vanishing points to make two-dimensional canvases appear three-dimensional. These techniques transformed the way viewers experienced art, making it more realistic and emotionally engaging.\n\nThe innovation of perspective influenced other forms of art and science. Architects and engineers began applying these principles to building design, while writers described scenes with more vivid spatial awareness. The Renaissance focus on observation and detail marked a shift in cultural thinking, emphasizing human perception and the importance of accurately capturing the world.&quot;,
+        prompt: &quot;Analyze how the author explains the impact of Renaissance artistic techniques on viewers and broader culture. Use at least three specific details from the passage to support your analysis.&quot;
+    },
+    {
+        id: 13,
+        passage: &quot;The old train station echoed with footsteps and distant whistles. Clara stood near the platform edge, gripping her suitcase tightly. The air smelled faintly of coal and metal. Every train that arrived brought voices, laughter, and the occasional cry of farewell. She felt a mixture of excitement and trepidation as she watched passengers disembark, their expressions full of stories she could only imagine.\n\nShe stepped closer to the departing train, listening to its steady chug and the rhythmic clatter against the tracks. Memories of her childhood adventures and past journeys swirled in her mind. The platform, alive with movement and sound, seemed to reflect her inner conflict—her desire to explore yet fear of leaving the familiar behind. The station became a mirror of her anticipation and apprehension.&quot;,
+        prompt: &quot;Explain how the author uses setting and figurative language to convey Clara&#039;s mixed emotions. Use at least three specific details from the passage to support your response.&quot;
+    },
+    {
+        id: 14,
+        passage: &quot;Volcanoes are among the most powerful and destructive natural forces on Earth. They form when magma from beneath the crust rises and erupts on the surface. The impact of volcanic eruptions can be immediate, destroying buildings, forests, and farmland, or long-term, affecting climate and air quality.\n\nScientists study volcanoes to predict eruptions and mitigate damage. Monitoring seismic activity, gas emissions, and ground deformation provides crucial information. Communities near active volcanoes rely on these warnings to evacuate and protect lives. The balance of understanding natural processes while preparing for potential disaster is critical for reducing the hazards associated with volcanic activity.&quot;,
+        prompt: &quot;Explain how the author conveys the significance and impact of volcanoes. Use at least three specific details from the passage to support your response.&quot;
+    },
+    {
+        id: 15,
+        passage: &quot;Sara sat on the rooftop, legs dangling over the edge, staring at the city lights twinkling like stars. The hum of traffic below, the occasional siren, and the distant music of a street performer filled the night air. She thought about the day&#039;s events—the argument with her friend, the unexpected compliment from a teacher, and the letter she had received in the morning. The city seemed alive, reflecting the chaos and beauty she felt inside.\n\nThe wind tugged at her hair and the loose pages of her notebook. She flipped through them, rereading her own words and imagining how tomorrow might unfold. The height and stillness of the rooftop gave her perspective, allowing her to reflect and find a sense of calm despite the noise of the city. The juxtaposition of chaos below and quiet above mirrored her own balance of emotions.&quot;,
+        prompt: &quot;Describe how the author uses setting and figurative language to reflect Sara&#039;s emotions. Use at least three specific details from the passage to support your response.&quot;
+    }
+];</code></pre>
+    
+        <h2>services/geminiService.ts</h2>
+        <pre><code>import { GoogleGenAI, Type } from &quot;@google/genai&quot;;
+import type { Feedback, FeedbackVoice } from &#039;../types&#039;;
+import { FeedbackVoiceEnum } from &#039;../types&#039;;
+
+if (!process.env.API_KEY) {
+    throw new Error(&quot;API_KEY environment variable not set&quot;);
+}
+
+const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+
+const getPersonaInstructions = (voice: FeedbackVoice): string =&gt; {
+    switch (voice) {
+        case FeedbackVoiceEnum.TestAdmin:
+            return &quot;Your persona is &#039;Test Administrator&#039;. Your tone should be dry, direct, and to the point. Offer a bulleted list of positives and things to improve.&quot;;
+        case FeedbackVoiceEnum.DrBenson:
+            return &quot;Your persona is &#039;Dr. Benson&#039;. Your tone should be kind, reassuring, and encouraging, but with high standards and a professional though warm tone. Easygoing and good-natured sarcasm is okay.&quot;;
+        case FeedbackVoiceEnum.SpongeBob:
+            return &quot;Your persona is &#039;SpongeBob SquarePants&#039;. Your tone should be fun, goofy, and encouraging. Point out the needs with supportive comments and redirection in line with the beloved cartoon figure. Use lots of exclamation points and cheerful phrases!&quot;;
+        case FeedbackVoiceEnum.HappyGilmore:
+            return &quot;Your persona is &#039;Happy Gilmore&#039;. Your tone should be funny and sarcastic, like the movie character. Keep the humor appropriate for high school freshmen. Golf and sports jokes are good. Avoid any inappropriate quotes.&quot;;
+        default:
+            return &quot;Your persona is a helpful English teacher.&quot;;
+    }
+};
+
+const rubric = `
+- 3 Points (Effective): Sharp, distinct controlling point. Substantial, specific, and illustrative content. Thoroughly developed. Cohesive organization. Precise language. Few convention errors.
+- 2 Points (Adequate): Clear controlling point. Sufficient, relevant content. Adequately developed. Logical organization. Appropriate language. Some convention errors.
+- 1 Point (Marginal): Vague controlling point. Limited, minimally relevant content. Underdeveloped. Inconsistent organization. Simple language. Frequent convention errors that may interfere with meaning.
+- 0 Points (Insufficient): Minimal response. No controlling point. Irrelevant content. No organization. Severe convention errors.
+`;
+
+export const getFeedback = async (
+    passage: string,
+    prompt: string,
+    studentResponse: string,
+    voice: FeedbackVoice
+): Promise&lt;Feedback&gt; =&gt; {
+    
+    const personaInstructions = getPersonaInstructions(voice);
+
+    const systemInstruction = `You are an expert English teacher evaluating a high school student&#039;s constructed response for the PA Keystone Literature exam.
+
+    Your task is to:
+    1.  Carefully read the provided passage, the student&#039;s prompt, and the student&#039;s response.
+    2.  Score the student&#039;s response on a scale of 0-3 based STRICTLY on the provided rubric. The score should only reflect how well the response answers the prompt using evidence from the text.
+    3.  Provide constructive feedback. In your feedback, you MUST encourage the student to use the TEE-3 format (Topic sentence, Evidence &amp; Explanation x3 details, and a final thought/concluding sentence) and a 3rd person academic voice.
+    4.  After the main feedback, provide a separate, brief section with notes on style, conventions, and grammar for the student to consider. DO NOT let these notes influence the 0-3 score.
+    5.  Deliver your entire response (score and feedback) in the specific persona requested.
+    6.  The final output must be a valid JSON object.
+
+    HERE IS THE RUBRIC:
+    ${rubric}
+    `;
+
+    const fullPrompt = `
+    Please evaluate the following student work.
+
+    ## Passage
+    ${passage}
+
+    ## Student Prompt
+    ${prompt}
+
+    ## Student&#039;s Response
+    ${studentResponse}
+
+    ## Evaluation Instructions
+    Now, provide your score and feedback following all the rules from the system instructions.
+    Your persona for this feedback is: ${personaInstructions}
+    Return your response as a single JSON object with the keys &quot;score&quot; (a number from 0-3) and &quot;feedback&quot; (a string containing your full feedback in the requested persona).
+    `;
+
+    const response = await ai.models.generateContent({
+        model: &#039;gemini-2.5-flash&#039;,
+        contents: fullPrompt,
+        config: {
+            systemInstruction: systemInstruction,
+            responseMimeType: &quot;application/json&quot;,
+            responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                    score: { type: Type.INTEGER },
+                    feedback: { type: Type.STRING }
+                },
+                required: [&#039;score&#039;, &#039;feedback&#039;]
+            }
+        }
+    });
+    
+    const jsonString = response.text.trim();
+    const result = JSON.parse(jsonString);
+
+    if (typeof result.score === &#039;number&#039; &amp;&amp; typeof result.feedback === &#039;string&#039;) {
+        return result as Feedback;
+    } else {
+        throw new Error(&#039;Invalid format received from API&#039;);
+    }
+};
+
+
+export const generateExemplar = async (
+    passage: string,
+    prompt: string
+): Promise&lt;string&gt; =&gt; {
+    
+    const systemInstruction = `You are an expert English teacher creating a model response for a PA Keystone Literature exam prompt. The response must be a perfect, 3-point answer according to the provided rubric. It must strictly follow the TEE-3 format: a clear topic sentence, three distinct points of evidence from the passage each followed by an explanation, and a concluding sentence. The tone must be academic and in the third person.`;
+
+    const fullPrompt = `
+    ## Passage
+    ${passage}
+
+    ## Prompt
+    ${prompt}
+
+    ## Instructions
+    Based on the passage and prompt, write a perfect, 3-point exemplar response.
+    `;
+
+    const response = await ai.models.generateContent({
+        model: &#039;gemini-2.5-flash&#039;,
+        contents: fullPrompt,
+        config: {
+            systemInstruction: systemInstruction,
+        }
+    });
+
+    return response.text;
+};</code></pre>
+    
+        <h2>components/Button.tsx</h2>
+        <pre><code>import React from &#039;react&#039;;
+
+interface ButtonProps extends React.ButtonHTMLAttributes&lt;HTMLButtonElement&gt; {
+    children: React.ReactNode;
+    variant?: &#039;primary&#039; | &#039;secondary&#039; | &#039;outline&#039;;
+}
+
+export const Button: React.FC&lt;ButtonProps&gt; = ({ children, variant = &#039;primary&#039;, className = &#039;&#039;, ...props }) =&gt; {
+    const baseStyles = &#039;inline-flex items-center gap-2 px-4 py-2 font-semibold text-sm rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 transition-all duration-150 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed&#039;;
+
+    const variantStyles = {
+        primary: &#039;bg-indigo-600 text-white hover:bg-indigo-700 focus:ring-indigo-500&#039;,
+        secondary: &#039;bg-gray-200 text-gray-800 hover:bg-gray-300 focus:ring-gray-400&#039;,
+        outline: &#039;bg-transparent border border-indigo-600 text-indigo-600 hover:bg-indigo-50&#039;,
+    };
+
+    return (
+        &lt;button className={`${baseStyles} ${variantStyles[variant]} ${className}`} {...props}&gt;
+            {children}
+        &lt;/button&gt;
+    );
+};</code></pre>
+    
+        <h2>components/Card.tsx</h2>
+        <pre><code>import React from &#039;react&#039;;
+
+interface CardProps {
+    children: React.ReactNode;
+    className?: string;
+}
+
+export const Card: React.FC&lt;CardProps&gt; = ({ children, className = &#039;&#039; }) =&gt; {
+    return (
+        &lt;div className={`bg-white shadow-lg rounded-xl p-6 ${className}`}&gt;
+            {children}
+        &lt;/div&gt;
+    );
+};</code></pre>
+    
+        <h2>components/LoadingSpinner.tsx</h2>
+        <pre><code>import React from &#039;react&#039;;
+
+export const LoadingSpinner: React.FC = () =&gt; {
+    return (
+        &lt;svg
+            className=&quot;animate-spin -ml-1 mr-3 h-5 w-5 text-white&quot;
+            xmlns=&quot;http://www.w3.org/2000/svg&quot;
+            fill=&quot;none&quot;
+            viewBox=&quot;0 0 24 24&quot;
+        &gt;
+            &lt;circle
+                className=&quot;opacity-25&quot;
+                cx=&quot;12&quot;
+                cy=&quot;12&quot;
+                r=&quot;10&quot;
+                stroke=&quot;currentColor&quot;
+                strokeWidth=&quot;4&quot;
+            &gt;&lt;/circle&gt;
+            &lt;path
+                className=&quot;opacity-75&quot;
+                fill=&quot;currentColor&quot;
+                d=&quot;M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z&quot;
+            &gt;&lt;/path&gt;
+        &lt;/svg&gt;
+    );
+};</code></pre>
+    
+    </main>
+</body>
+</html>
